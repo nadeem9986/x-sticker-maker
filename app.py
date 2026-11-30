@@ -1,6 +1,6 @@
 """Paste an X link, get a WhatsApp sticker (.webp). Needs: python3, ffmpeg. No pip installs."""
 import json, os, re, subprocess, tempfile, urllib.request
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 PAGE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), "rb").read()
@@ -28,15 +28,15 @@ def make_sticker(src, kind):
     out = os.path.join(d, "s.webp")
     animated = kind in ("gif", "video")
     limit = 500_000 if animated else 100_000
-    vf = "scale=512:512:force_original_aspect_ratio=decrease:flags=lanczos,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p"
-    for q in (70, 55, 40, 30, 20, 10):
-        fps = 15 if q > 30 else 10
+    vf = "scale=512:512:force_original_aspect_ratio=decrease:flags=bilinear,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p"
+    for q in (55, 40, 30, 20, 10):
+        fps = 12 if q > 30 else 10
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", inp]
         if animated:
-            cmd += ["-t", "6", "-vf", f"fps={fps},{vf}", "-loop", "0"]
+            cmd += ["-t", "5", "-vf", f"fps={fps},{vf}", "-loop", "0"]
         else:
             cmd += ["-vf", vf, "-frames:v", "1"]
-        cmd += ["-c:v", "libwebp", "-quality", str(q), "-compression_level", "6", "-an", out]
+        cmd += ["-c:v", "libwebp", "-quality", str(q), "-compression_level", "4", "-an", out]
         subprocess.run(cmd, check=True)
         if os.path.getsize(out) <= limit:
             return open(out, "rb").read()
@@ -63,4 +63,4 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
     print(f"Open http://localhost:{port}")
-    HTTPServer(("0.0.0.0", port), H).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
